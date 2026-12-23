@@ -1,0 +1,123 @@
+
+==============================================================================
+Adding up a matrix: by column, then by row   [traversal]
+==============================================================================
+
+SIMULATED with N=1100
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
+                             Misses  Compulsory  Capacity  Conflict  Hit rate
+  column_sum.c               778271       37813    740458         0    67.84%
+  row_sum.c                   75626       37813     37813         0    96.87%
+
+ADVICE for column_sum.c
+  Line 17 (95.1% of misses): try LOOP INTERCHANGE
+    Why: The inner loop jumps 4400 bytes each step, which skips past the rest of every 128-byte block it loads. The next loop out moves only 4 bytes.
+    How: Swap these two loops, so that the inner loop makes the small steps.
+
+MEASURED on this Mac with N=4000 (no tracing)
+  Outputs match: sum = 3854457856
+  ms, 10 runs each   median    middle half          min - max
+  before                 51.2    50.8 -    52.0    50.1 -    55.0
+  after                  13.2    13.1 -    13.4    12.7 -    14.9
+  FASTER: 3.87x
+
+==============================================================================
+Matrix multiplication: ijk, then ikj   [matmul]
+==============================================================================
+
+SIMULATED with N=96
+  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way (assumed), LRU
+                             Misses  Compulsory  Capacity  Conflict  Hit rate
+  matmul_ijk.c               931414         865    930549         0    48.44%
+  matmul_ikj.c                29185         865     28320         0    98.92%
+
+ADVICE for matmul_ijk.c
+  Line 20 (98.9% of misses): try LOOP INTERCHANGE
+    Why: The inner loop jumps 384 bytes each step, which skips past the rest of every 128-byte block it loads. The next loop out moves only 4 bytes.
+    How: Swap these two loops, so that the inner loop makes the small steps.
+
+MEASURED on this Mac with N=500 (no tracing)
+  Outputs match: checksum = 1723969176
+  ms, 10 runs each   median    middle half          min - max
+  before                 40.6    40.3 -    40.9    39.9 -    42.2
+  after                  42.2    42.1 -    42.4    41.9 -    43.4
+  NO CLEAR DIFFERENCE: the fix gave no measurable speedup
+
+MEASURED on this Mac with N=512 (no tracing)
+  Outputs match: checksum = 3607101440
+  ms, 10 runs each   median    middle half          min - max
+  before                 92.8    90.1 -    95.8    87.7 -   106.1
+  after                  45.5    45.3 -    45.5    44.9 -    47.1
+  FASTER: 2.04x
+
+==============================================================================
+Matrix multiplication: ikj, then blocked   [matmul-blocked]
+==============================================================================
+
+SIMULATED with N=96, TILE=16
+  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way (assumed), LRU
+                             Misses  Compulsory  Capacity  Conflict  Hit rate
+  matmul_ikj.c                29185         865     28320         0    98.92%
+  matmul_blocked.c            11611         865     10746         0    99.58%
+
+ADVICE for matmul_ikj.c
+  Line 20 (96.0% of misses): try BLOCKING
+    Why: The same data is walked 96 times, but it is too big to stay in the cache from one pass to the next.
+    How: Split the loops into small square tiles, and finish each tile before moving to the next.
+
+MEASURED on this Mac with N=512, TILE=64 (no tracing)
+  Outputs match: checksum = 3607101440
+  ms, 10 runs each   median    middle half          min - max
+  before                 45.1    45.0 -    45.2    44.7 -    45.8
+  after                  53.8    53.6 -    54.2    53.4 -    54.8
+  SLOWER: the "fix" takes 1.19x as long
+
+==============================================================================
+Matrix transpose: simple, then blocked   [transpose]
+==============================================================================
+
+SIMULATED with N=1100, TILE=32
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
+                             Misses  Compulsory  Capacity  Conflict  Hit rate
+  transpose_simple.c         979989       75626    904363         0    79.75%
+  transpose_blocked.c        190816       75626    115190         0    96.06%
+
+ADVICE for transpose_simple.c
+  Line 17 (92.3% of misses): try BLOCKING
+    Why: One array is walked along its rows and another down its columns. Swapping the loops would only move the problem to the other array.
+    How: Split the loops into small square tiles, and finish each tile before moving to the next.
+
+MEASURED on this Mac with N=4000, TILE=32 (no tracing)
+  Outputs match: checksum = 3090505216
+  ms, 10 runs each   median    middle half          min - max
+  before                 78.8    77.9 -    79.7    77.3 -    89.2
+  after                  37.1    36.1 -    37.4    33.5 -    47.4
+  FASTER: 2.13x
+
+==============================================================================
+12 arrays that share a cache set, then padded   [padding]
+==============================================================================
+
+SIMULATED with STEPS=10
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
+                             Misses  Compulsory  Capacity  Conflict  Hit rate
+  particles.c                 67550         204         0     67346     0.05%
+  particles_padded.c           1524         204         0      1320    97.75%
+
+ADVICE for particles.c
+  Line 28 (45.5% of misses): try ARRAY PADDING
+    Why: 12 arrays are used together and their matching elements all map to the same set, which holds only 8 blocks. They keep evicting each other while other sets sit idle.
+    How: Add 128 unused bytes (one block) to the end of each array, so each one maps to a different set.
+  Line 27 (45.4% of misses): try ARRAY PADDING
+    Why: 12 arrays are used together and their matching elements all map to the same set, which holds only 8 blocks. They keep evicting each other while other sets sit idle.
+    How: Add 128 unused bytes (one block) to the end of each array, so each one maps to a different set.
+
+MEASURED on this Mac with STEPS=50000 (no tracing)
+  Outputs match: sum = 425787392
+  ms, 10 runs each   median    middle half          min - max
+  before                 61.8    61.0 -    62.6    59.6 -    65.1
+  after                  40.8    40.0 -    41.8    39.3 -    43.9
+  FASTER: 1.51x
+
+Simulated and measured results will not match exactly. Real hardware also has
+prefetching (loading blocks before they are asked for) and an L2 cache.

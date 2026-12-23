@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 700" role="img" aria-label="CacheDoctor architecture">
+<title>CacheDoctor architecture</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#444"/></marker></defs>
+<style>
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #191919 }
+.t { font-size: 16px; font-weight: 600 } .b { font-size: 13.5px; fill: #333 }
+.g { font-size: 12px; fill: #666; font-family: Menlo, monospace } .s { font-size: 12.5px; fill: #444 }
+.h { font-size: 13px; font-weight: 600 } .l { fill: none; stroke: #444; stroke-width: 1.5 }
+</style>
+<rect width="1080" height="700" fill="#ffffff"/>
+<text x="40" y="36" style="font-size:20px;font-weight:700">CacheDoctor architecture</text>
+<rect x="40" y="66" width="1000" height="68" rx="10" fill="#f4f4f4" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="56" y="93" class="t">6. Dashboard</text>
+<text x="56" y="115" class="b">React page  →  Express API (localhost only)  →  worker that runs the tools below, one job at a time</text>
+<text x="1026" y="93" class="g" text-anchor="end">dashboard/</text>
+<path d="M540 134 L540 172" class="l" marker-end="url(#a)"/>
+<rect x="400" y="174" width="280" height="64" rx="10" fill="#ffffff" stroke="#191919" stroke-width="1.5"/>
+<text x="416" y="201" class="t">Your C program</text>
+<text x="416" y="223" class="b">original, and optionally a fixed version</text>
+<rect x="24" y="270" width="690" height="406" rx="14" fill="none" stroke="#2370cd" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="40" y="294" class="h" style="fill:#2370cd">SIMULATED: small input</text>
+<rect x="738" y="270" width="318" height="406" rx="14" fill="none" stroke="#c9561c" stroke-width="1.5"/>
+<text x="754" y="294" class="h" style="fill:#c9561c">MEASURED: bigger input, no tracing</text>
+<rect x="40" y="310" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
+<text x="56" y="337" class="t">1. Tracer</text>
+<text x="56" y="359" class="b">clang adds a call before each load</text>
+<text x="56" y="378" class="b">and store. A C runtime logs address,</text>
+<text x="56" y="397" class="b">size, read/write and PC.</text>
+<text x="326" y="337" class="g" text-anchor="end">tracer/</text>
+<rect x="398" y="310" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
+<text x="414" y="337" class="t">2. Line mapping</text>
+<text x="414" y="359" class="b">Removes the ASLR slide from each PC,</text>
+<text x="414" y="378" class="b">then looks up file:line in the</text>
+<text x="414" y="397" class="b">debug info.</text>
+<text x="684" y="337" class="g" text-anchor="end">tracer/</text>
+<rect x="40" y="448" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
+<text x="56" y="475" class="t">3. Simulator (C++)</text>
+<text x="56" y="497" class="b">Set-associative cache. An ideal cache</text>
+<text x="56" y="516" class="b">beside it sorts misses into compulsory,</text>
+<text x="56" y="535" class="b">capacity and conflict.</text>
+<text x="326" y="475" class="g" text-anchor="end">simulator/</text>
+<rect x="398" y="448" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
+<text x="414" y="475" class="t">Per-line report</text>
+<text x="414" y="497" class="b">Hits and misses for each source line,</text>
+<text x="414" y="516" class="b">worst first.</text>
+<text x="684" y="475" class="g" text-anchor="end">simulator/</text>
+<rect x="398" y="574" width="300" height="84" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
+<text x="414" y="601" class="t">4. Advisor</text>
+<text x="414" y="623" class="b">Interchange, blocking, padding, or</text>
+<text x="414" y="642" class="b">“no confident suggestion”.</text>
+<text x="684" y="601" class="g" text-anchor="end">advisor/</text>
+<rect x="754" y="330" width="286" height="102" rx="10" fill="#fdeee5" stroke="#c9561c" stroke-width="1.5"/>
+<text x="770" y="357" class="t">5. Verifier</text>
+<text x="770" y="379" class="b">Builds both versions and rejects</text>
+<text x="770" y="398" class="b">the fix if their outputs differ.</text>
+<text x="1026" y="357" class="g" text-anchor="end">verifier/</text>
+<rect x="754" y="478" width="286" height="102" rx="10" fill="#fdeee5" stroke="#c9561c" stroke-width="1.5"/>
+<text x="770" y="505" class="t">Timing</text>
+<text x="770" y="527" class="b">At least 10 runs each, taking turns.</text>
+<text x="770" y="546" class="b">Reports the median and spread.</text>
+<text x="1026" y="505" class="g" text-anchor="end">verifier/</text>
+<path d="M470 238 L470 256 L290 256 L290 308" class="l" marker-end="url(#a)"/>
+<path d="M610 238 L610 256 L1016 256 L1016 328" class="l" marker-end="url(#a)"/>
+<path d="M340 361 L396 361" class="l" marker-end="url(#a)"/>
+<text x="368" y="353" class="s" text-anchor="middle">PCs</text>
+<path d="M190 412 L190 446" class="l" marker-end="url(#a)"/>
+<text x="200" y="434" class="s" text-anchor="start">trace file</text>
+<path d="M340 499 L396 499" class="l" marker-end="url(#a)"/>
+<text x="368" y="491" class="s" text-anchor="middle">counts</text>
+<path d="M548 412 L548 446" class="l" marker-end="url(#a)"/>
+<text x="558" y="434" class="s" text-anchor="start">lines</text>
+<path d="M548 550 L548 572" class="l" marker-end="url(#a)"/>
+<path d="M897 432 L897 476" class="l" marker-end="url(#a)"/>
+<text x="907" y="459" class="s" text-anchor="start">outputs match</text>
+<path d="M698 616 L726 616 L726 381 L752 381" class="l" marker-end="url(#a)"/>
+<text x="897" y="622" class="s" text-anchor="middle">Result: faster, slower, or</text><text x="897" y="640" class="s" text-anchor="middle">no clear difference</text>
+<path d="M897 580 L897 604" class="l" marker-end="url(#a)"/>
+</svg>

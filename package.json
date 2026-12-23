@@ -1,0 +1,35 @@
+{
+  "name": "cachedoctor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Finds the source lines that cause cache misses in small C programs",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "cache-info": "node scripts/cache-info.js",
+    "trace": "node tracer/cli.js",
+    "simulate": "node simulator/cli.js",
+    "verify": "node verifier/cli.js",
+    "demo": "node scripts/demo.js",
+    "dashboard": "vite build dashboard --logLevel warn && node dashboard/server/index.js",
+    "stage1": "node tracer/cli.js programs/stage1/sum.c --show 16",
+    "stage2": "node simulator/cli.js programs/stage1/sum.c",
+    "stage3": "node simulator/cli.js programs/stage3/three_misses.c --size 4K --block 128 --assoc 2",
+    "stage4": "node scripts/demo.js",
+    "stage5": "npm run -s dashboard",
+    "test:cache": "make -s -C simulator && ./build/simulator/cache_test",
+    "pretest": "make -s -j2 -C simulator",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.5"
+  }
+}

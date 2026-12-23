@@ -8,7 +8,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "cache-info": "node scripts/cache-info.js",
+    "cache-info": "node measure/cache-info.js",
+    "measure-cache": "node measure/measure-cache.js",
+    "counters": "node measure/counters.js",
     "trace": "node tracer/cli.js",
     "simulate": "node simulator/cli.js",
     "verify": "node verifier/cli.js",

@@ -4,10 +4,12 @@ Adding up a matrix: by column, then by row   [traversal]
 ==============================================================================
 
 SIMULATED with N=1100
-  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
-                             Misses  Compulsory  Capacity  Conflict  Hit rate
-  column_sum.c               778271       37813    740458         0    67.84%
-  row_sum.c                   75626       37813     37813         0    96.87%
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way, LRU, with a 16384 KB L2
+  AMAT uses load times measured on this Mac
+                             Misses  Compulsory  Capacity  Conflict  Hit rate  From memory  TLB misses      AMAT
+  column_sum.c               778271       37813    740458         0    67.84%        37813      325896     17.02
+  row_sum.c                   75626       37813     37813         0    96.87%        37813         592     11.51
+  With prefetching and overlapping loads, misses go from 1210001 to 2
 
 ADVICE for column_sum.c
   Line 17 (95.1% of misses): try LOOP INTERCHANGE
@@ -17,19 +19,21 @@ ADVICE for column_sum.c
 MEASURED on this Mac with N=4000 (no tracing)
   Outputs match: sum = 3854457856
   ms, 10 runs each   median    middle half          min - max
-  before                 51.2    50.8 -    52.0    50.1 -    55.0
-  after                  13.2    13.1 -    13.4    12.7 -    14.9
-  FASTER: 3.87x
+  before                 55.1    54.6 -    55.5    50.5 -    57.4
+  after                  14.4    13.9 -    16.5    13.1 -    19.5
+  FASTER: 3.82x
 
 ==============================================================================
 Matrix multiplication: ijk, then ikj   [matmul]
 ==============================================================================
 
 SIMULATED with N=96
-  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way (assumed), LRU
-                             Misses  Compulsory  Capacity  Conflict  Hit rate
-  matmul_ijk.c               931414         865    930549         0    48.44%
-  matmul_ikj.c                29185         865     28320         0    98.92%
+  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way, LRU, with a 1024 KB L2
+  AMAT uses load times measured on this Mac
+                             Misses  Compulsory  Capacity  Conflict  Hit rate  From memory  TLB misses      AMAT
+  matmul_ijk.c               931414         865    930549         0    48.44%          865           7     12.67
+  matmul_ikj.c                29185         865     28320         0    98.92%          865           7      4.32
+  With prefetching and overlapping loads, misses go from 923821 to 481
 
 ADVICE for matmul_ijk.c
   Line 20 (98.9% of misses): try LOOP INTERCHANGE
@@ -39,26 +43,28 @@ ADVICE for matmul_ijk.c
 MEASURED on this Mac with N=500 (no tracing)
   Outputs match: checksum = 1723969176
   ms, 10 runs each   median    middle half          min - max
-  before                 40.6    40.3 -    40.9    39.9 -    42.2
-  after                  42.2    42.1 -    42.4    41.9 -    43.4
-  NO CLEAR DIFFERENCE: the fix gave no measurable speedup
+  before                 39.5    38.9 -    39.7    38.8 -    41.4
+  after                  41.5    40.6 -    41.7    40.1 -    42.4
+  SLOWER: the "fix" takes 1.05x as long
 
 MEASURED on this Mac with N=512 (no tracing)
   Outputs match: checksum = 3607101440
   ms, 10 runs each   median    middle half          min - max
-  before                 92.8    90.1 -    95.8    87.7 -   106.1
-  after                  45.5    45.3 -    45.5    44.9 -    47.1
-  FASTER: 2.04x
+  before                 83.0    82.1 -    84.9    81.3 -    93.2
+  after                  44.7    43.8 -    45.4    43.5 -    50.1
+  FASTER: 1.86x
 
 ==============================================================================
 Matrix multiplication: ikj, then blocked   [matmul-blocked]
 ==============================================================================
 
 SIMULATED with N=96, TILE=16
-  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way (assumed), LRU
-                             Misses  Compulsory  Capacity  Conflict  Hit rate
-  matmul_ikj.c                29185         865     28320         0    98.92%
-  matmul_blocked.c            11611         865     10746         0    99.58%
+  Cache: 8 KB (scaled down to suit the small input), 128-byte blocks, 8-way, LRU, with a 1024 KB L2
+  AMAT uses load times measured on this Mac
+                             Misses  Compulsory  Capacity  Conflict  Hit rate  From memory  TLB misses      AMAT
+  matmul_ikj.c                29185         865     28320         0    98.92%          865           7      4.32
+  matmul_blocked.c            11611         865     10746         0    99.58%          865           7      4.21
+  With prefetching and overlapping loads, misses go from 481 to 7292
 
 ADVICE for matmul_ikj.c
   Line 20 (96.0% of misses): try BLOCKING
@@ -68,8 +74,8 @@ ADVICE for matmul_ikj.c
 MEASURED on this Mac with N=512, TILE=64 (no tracing)
   Outputs match: checksum = 3607101440
   ms, 10 runs each   median    middle half          min - max
-  before                 45.1    45.0 -    45.2    44.7 -    45.8
-  after                  53.8    53.6 -    54.2    53.4 -    54.8
+  before                 44.9    43.9 -    45.4    43.4 -    48.0
+  after                  53.2    52.2 -    53.7    52.1 -    54.4
   SLOWER: the "fix" takes 1.19x as long
 
 ==============================================================================
@@ -77,10 +83,12 @@ Matrix transpose: simple, then blocked   [transpose]
 ==============================================================================
 
 SIMULATED with N=1100, TILE=32
-  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
-                             Misses  Compulsory  Capacity  Conflict  Hit rate
-  transpose_simple.c         979989       75626    904363         0    79.75%
-  transpose_blocked.c        190816       75626    115190         0    96.06%
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way, LRU, with a 16384 KB L2
+  AMAT uses load times measured on this Mac
+                             Misses  Compulsory  Capacity  Conflict  Hit rate  From memory  TLB misses      AMAT
+  transpose_simple.c         979989       75626    904363         0    79.75%        75626      326484     14.69
+  transpose_blocked.c        190816       75626    115190         0    96.06%        75626       11245     11.65
+  With prefetching and overlapping loads, misses go from 1210001 to 39566
 
 ADVICE for transpose_simple.c
   Line 17 (92.3% of misses): try BLOCKING
@@ -90,19 +98,21 @@ ADVICE for transpose_simple.c
 MEASURED on this Mac with N=4000, TILE=32 (no tracing)
   Outputs match: checksum = 3090505216
   ms, 10 runs each   median    middle half          min - max
-  before                 78.8    77.9 -    79.7    77.3 -    89.2
-  after                  37.1    36.1 -    37.4    33.5 -    47.4
-  FASTER: 2.13x
+  before                 78.4    75.9 -    80.4    72.7 -    84.5
+  after                  37.4    35.2 -    40.4    33.3 -    44.0
+  FASTER: 2.10x
 
 ==============================================================================
 12 arrays that share a cache set, then padded   [padding]
 ==============================================================================
 
 SIMULATED with STEPS=10
-  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way (assumed), LRU
-                             Misses  Compulsory  Capacity  Conflict  Hit rate
-  particles.c                 67550         204         0     67346     0.05%
-  particles_padded.c           1524         204         0      1320    97.75%
+  Cache: 128 KB (this Mac's L1 size), 128-byte blocks, 8-way, LRU, with a 16384 KB L2
+  AMAT uses load times measured on this Mac
+                             Misses  Compulsory  Capacity  Conflict  Hit rate  From memory  TLB misses      AMAT
+  particles.c                 67550         204         0     67346     0.05%          204          12     21.74
+  particles_padded.c           1524         204         0      1320    97.75%          204          12      5.72
+  With prefetching and overlapping loads, misses go from 33922 to 142
 
 ADVICE for particles.c
   Line 28 (45.5% of misses): try ARRAY PADDING
@@ -115,9 +125,9 @@ ADVICE for particles.c
 MEASURED on this Mac with STEPS=50000 (no tracing)
   Outputs match: sum = 425787392
   ms, 10 runs each   median    middle half          min - max
-  before                 61.8    61.0 -    62.6    59.6 -    65.1
-  after                  40.8    40.0 -    41.8    39.3 -    43.9
-  FASTER: 1.51x
+  before                 63.2    62.0 -    64.1    61.1 -    67.2
+  after                  42.3    40.9 -    43.4    39.5 -    46.2
+  FASTER: 1.49x
 
-Simulated and measured results will not match exactly. Real hardware also has
-prefetching (loading blocks before they are asked for) and an L2 cache.
+Simulated and measured results will not match exactly. The simulator is a simplified
+model: the real chip has a smarter prefetcher and does not use true LRU replacement.

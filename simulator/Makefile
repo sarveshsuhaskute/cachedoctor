@@ -1,7 +1,7 @@
 OUT := ../build/simulator
 CXXFLAGS := -std=c++17 -Wall -Wextra -Wpedantic
-MODEL := src/cache.cpp src/classifier.cpp
-HEADERS := src/cache.h src/classifier.h ../tracer/runtime/trace_format.h
+MODEL := src/cache.cpp src/classifier.cpp src/lower_levels.cpp
+HEADERS := src/cache.h src/classifier.h src/lower_levels.h src/tlb.h ../tracer/runtime/trace_format.h
 
 all: $(OUT)/cachesim $(OUT)/cache_test
 

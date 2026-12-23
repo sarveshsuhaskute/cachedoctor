@@ -16,6 +16,8 @@ function LineDetails({ line, total }) {
         <dd>
           {count(line.misses)} ({percent(line.misses, line.lookups)} of its lookups)
         </dd>
+        <dt>TLB misses</dt>
+        <dd>{count(line.tlbMisses)}</dd>
         <dt>Share of all misses</dt>
         <dd>{percent(line.misses, total)}</dd>
         {MISS_TYPES.map(({ key, name }) => (

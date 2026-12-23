@@ -33,7 +33,7 @@ export function analyse(traced, config) {
   return { totals, sites, lines: totalPerLine(sites) };
 }
 
-const COUNTS = ["reads", "writes", "compulsory", "capacity", "conflict"];
+const COUNTS = ["reads", "writes", "compulsory", "capacity", "conflict", "tlbMisses"];
 
 /** One source line can contain several loads and stores, so add them up. */
 function totalPerLine(sites) {
@@ -41,7 +41,7 @@ function totalPerLine(sites) {
   for (const site of sites) {
     const { file, line } = site;
     const key = `${file}:${line}`;
-    if (!lines.has(key)) lines.set(key, { file, line, reads: 0, writes: 0, compulsory: 0, capacity: 0, conflict: 0 });
+    if (!lines.has(key)) lines.set(key, { file, line, ...Object.fromEntries(COUNTS.map((name) => [name, 0])) });
     const total = lines.get(key);
     for (const name of COUNTS) total[name] += site[name];
   }

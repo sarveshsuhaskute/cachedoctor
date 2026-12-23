@@ -1,0 +1,35 @@
+MEASURED by this Mac's hardware counters with N=4000
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+column_sum.c                15,332,886       14,294,504    16,117,755
+row_sum.c                    2,834,278       14,280,647       397,320
+
+MEASURED by this Mac's hardware counters with N=500
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+matmul_ijk.c                 7,824,600           68,273        41,330
+matmul_ikj.c                 1,059,819          125,295        21,654
+
+MEASURED by this Mac's hardware counters with N=512, TILE=64
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+matmul_ijk.c               137,010,156          320,570        83,213
+matmul_ikj.c                 1,179,000           99,588        15,158
+matmul_blocked.c             9,302,938        2,103,686        20,578
+
+MEASURED by this Mac's hardware counters with N=4000, TILE=32
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+transpose_simple.c           1,442,448       29,168,483    16,142,400
+transpose_blocked.c         11,957,649       16,090,790     1,439,028
+
+MEASURED by this Mac's hardware counters with STEPS=50000
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+particles.c                137,261,608           13,274        13,584
+particles_padded.c          47,004,228           10,838        12,385

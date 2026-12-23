@@ -11,7 +11,7 @@ function SimulatedChange({ before, after }) {
       ? "Both versions have the same number of misses."
       : now < old
         ? `${percent(old - now, old)} fewer misses: ${count(old)} → ${count(now)}`
-        : `${percent(now - old, old)} more misses: ${count(old)} → ${count(now)}`;
+        : `${(now / old).toFixed(1)}x as many misses: ${count(old)} → ${count(now)}`;
   return (
     <>
       <p className="headline">{change}</p>

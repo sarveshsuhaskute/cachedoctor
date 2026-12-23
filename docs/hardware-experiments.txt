@@ -1,0 +1,10 @@
+Extra experiments, about 60 million loads each. See viva question 24.
+
+MEASURED by this Mac's hardware counters
+Each program takes about 25 seconds to record.
+
+                        L1 load misses  L1 store misses    TLB misses
+arrays_10.c                 19,396,777           16,135        13,596
+arrays_16.c                 41,178,706           18,948         9,681
+arrays_24.c                 50,169,692           22,357         7,655
+one_at_a_time.c             50,178,093           13,477        10,790

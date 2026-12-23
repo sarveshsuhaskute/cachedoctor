@@ -17,11 +17,14 @@ int main(void) {
 
 const NAMES = { before: "original", after: "fixed version" };
 
+/** On this page the L2 is only on or off. Its size always follows the L1 size. */
+const simplify = (config) => ({ ...config, l2: true, overlap: 0 });
+
 function Dashboard({ setup }) {
   const [example, setExample] = useState(null);
   const [code, setCode] = useState({ before: "", after: "" });
   const [defines, setDefines] = useState("");
-  const [cache, setCache] = useState(setup.l1);
+  const [cache, setCache] = useState(simplify(setup.config));
   const [presets, setPresets] = useState([[]]);
 
   const [version, setVersion] = useState("before");
@@ -37,7 +40,11 @@ function Dashboard({ setup }) {
     setBusy(true);
     setEditing(false);
     const { sizeBytes, blockBytes, ways } = input.cache;
-    const config = { ...input.cache, ways: ways === "full" ? sizeBytes / blockBytes : ways };
+    const config = {
+      ...input.cache,
+      ways: ways === "full" ? sizeBytes / blockBytes : ways,
+      l2: input.cache.l2 ? { sizeBytes: sizeBytes * setup.l2Ratio, ways: setup.config.l2.ways } : null,
+    };
     const found = { before: null, after: null };
     const failed = { before: null, after: null };
     for (const key of ["before", "after"]) {
@@ -61,12 +68,12 @@ function Dashboard({ setup }) {
       after: "",
       trace: [],
       time: [[]],
-      cache: setup.l1,
+      cache: setup.config,
     };
     const next = {
       code: { before: chosen.before, after: chosen.after },
       defines: chosen.trace.join(", "),
-      cache: chosen.cache,
+      cache: simplify(chosen.cache),
     };
     setExample(name);
     setCode(next.code);
@@ -87,7 +94,7 @@ function Dashboard({ setup }) {
   }
 
   const stale = code.before !== ran.code.before || code.after !== ran.code.after || defines !== ran.defines;
-  const scaled = cache.sizeBytes < setup.l1.sizeBytes && setup.examples.find((e) => e.name === example)?.scaled;
+  const scaled = cache.sizeBytes < setup.config.sizeBytes && setup.examples.find((e) => e.name === example)?.scaled;
   const result = results[version];
 
   return (
@@ -106,7 +113,10 @@ function Dashboard({ setup }) {
       />
       <p className="muted note">
         {scaled && "This example uses a small input, so its cache is scaled down to match. "}
-        Associativity and replacement policy are assumptions, because macOS does not report the real ones.
+        {setup.times.measured
+          ? "L1 associativity and load times were measured on this Mac. "
+          : "L1 associativity and load times are assumed. Run npm run measure-cache to measure them. "}
+        L2 associativity and replacement policy are assumed.
         {stale && !busy && <strong> You changed the code or input size. Press Run to update the results.</strong>}
       </p>
       <main className={busy ? "busy" : ""}>
@@ -122,7 +132,7 @@ function Dashboard({ setup }) {
           stale={stale}
         />
         <div className="side">
-          {result && <Diagnosis name={NAMES[version]} result={result} stale={stale} />}
+          {result && <Diagnosis name={NAMES[version]} result={result} times={setup.times} stale={stale} />}
           {!result && <section className="card muted">{busy ? "Compiling and tracing the program…" : "Nothing to show yet."}</section>}
         </div>
         {results.before && results.after && <Simulated results={results} stale={stale} />}
@@ -156,8 +166,9 @@ export default function App() {
       {setup && <Dashboard setup={setup} />}
       <footer className="muted">
         <p>
-          <strong>Limits.</strong> The simulator models one data cache. Real hardware also has an L2 cache and prefetching (loading blocks
-          before they are asked for), so simulated misses will not exactly match this Mac. Timings are real, and include the whole program.
+          <strong>Limits.</strong> The simulator is a simplified model, so its counts will not exactly match this Mac. The real prefetcher
+          is smarter, and the real replacement policy is not true LRU. Prefetching and overlapping loads start switched off, to match the
+          textbook. Timings are real, and include the whole program.
         </p>
         <p>This page compiles and runs the C code you enter, on this Mac, with your permissions. Only run code you trust.</p>
       </footer>

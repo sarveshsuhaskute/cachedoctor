@@ -35,8 +35,8 @@ text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fil
 <text x="684" y="337" class="g" text-anchor="end">tracer/</text>
 <rect x="40" y="448" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
 <text x="56" y="475" class="t">3. Simulator (C++)</text>
-<text x="56" y="497" class="b">Set-associative cache. An ideal cache</text>
-<text x="56" y="516" class="b">beside it sorts misses into compulsory,</text>
+<text x="56" y="497" class="b">L1, L2 and a prefetcher. An ideal cache</text>
+<text x="56" y="516" class="b">beside L1 sorts misses into compulsory,</text>
 <text x="56" y="535" class="b">capacity and conflict.</text>
 <text x="326" y="475" class="g" text-anchor="end">simulator/</text>
 <rect x="398" y="448" width="300" height="102" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
@@ -44,6 +44,12 @@ text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fil
 <text x="414" y="497" class="b">Hits and misses for each source line,</text>
 <text x="414" y="516" class="b">worst first.</text>
 <text x="684" y="475" class="g" text-anchor="end">simulator/</text>
+<rect x="40" y="574" width="300" height="84" rx="10" fill="#fdeee5" stroke="#c9561c" stroke-width="1.5"/>
+<text x="56" y="601" class="t">Measured cache details</text>
+<text x="326" y="601" class="g" text-anchor="end">measure/</text>
+<text x="56" y="623" class="b">Associativity and load times, plus real</text>
+<text x="56" y="642" class="b">miss counts to check it against.</text>
+<path d="M190 574 L190 552" class="l" marker-end="url(#a)"/>
 <rect x="398" y="574" width="300" height="84" rx="10" fill="#e8f1fd" stroke="#2370cd" stroke-width="1.5"/>
 <text x="414" y="601" class="t">4. Advisor</text>
 <text x="414" y="623" class="b">Interchange, blocking, padding, or</text>

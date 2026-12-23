@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
 import { DEMOS } from "../../programs/demos/demos.js";
-import { readMacCache } from "../../scripts/mac-cache.js";
-import { macL1Config } from "../../simulator/simulate.js";
+import { readMacCache } from "../../measure/mac-cache.js";
+import { demoConfig, fetchLookups, loadTimes, macConfig, matchingL2 } from "../../simulator/mac-config.js";
 import { projectRoot } from "../../tracer/build.js";
 import { BadInput, checkCode, checkConfig, checkDefines } from "./check-input.js";
 import { startJobs } from "./jobs.js";
@@ -35,7 +35,7 @@ function loadExamples() {
     after: read("demos", after),
     trace,
     time,
-    cache: { ...macL1Config(), ...cache },
+    cache: demoConfig({ cache }),
     scaled: cache !== undefined,
   }));
   demos.push({
@@ -45,7 +45,7 @@ function loadExamples() {
     after: "",
     trace: [],
     time: [[]],
-    cache: { ...macL1Config(), sizeBytes: 4096, ways: 2 },
+    cache: { ...macConfig(), sizeBytes: 4096, ways: 2, l2: matchingL2(4096) },
     scaled: true,
   });
   return demos;
@@ -59,7 +59,9 @@ export function createApp({ workFolder, timeLimitSeconds = 10 }) {
   app.use(express.json({ limit: "300kb" })); // ignores anything not sent as JSON
 
   app.get("/api/setup", (req, res) => {
-    res.json({ mac: readMacCache(), l1: macL1Config(), timeLimitSeconds, examples: loadExamples() });
+    const config = macConfig();
+    const l2Ratio = config.l2.sizeBytes / config.sizeBytes;
+    res.json({ mac: readMacCache(), config, l2Ratio, fetchLookups: fetchLookups(), times: loadTimes(), timeLimitSeconds, examples: loadExamples() });
   });
 
   // Simulated results for one program.

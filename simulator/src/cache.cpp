@@ -33,38 +33,77 @@ unsigned Cache::access(uint64_t address, uint64_t size, bool is_write) {
     return misses;
 }
 
-bool Cache::access_block(uint64_t block, bool is_write) {
-    // address = [ tag | set index | offset in block ], and the offset is
-    // already gone because we are working with block numbers.
+// address = [ tag | set index | offset in block ]. The offset is already gone,
+// because we are working with block numbers.
+Cache::Line *Cache::find_set(uint64_t block) {
     uint64_t index = block % config_.sets();
+    return &lines_[index * config_.ways];
+}
+
+Cache::Line *Cache::find(uint64_t block) {
     uint64_t tag = block / config_.sets();
-    Line *set = &lines_[index * config_.ways];
+    Line *set = find_set(block);
+    for (uint64_t way = 0; way < config_.ways; way++)
+        if (set[way].valid && set[way].tag == tag) return &set[way];
+    return nullptr;
+}
+
+bool Cache::access_block(uint64_t block, bool is_write) {
     clock_++;
+    written_back_.reset();
+    used_prefetch_ = false;
 
-    for (uint64_t way = 0; way < config_.ways; way++) {
-        Line &line = set[way];
-        if (!line.valid || line.tag != tag) continue;
+    if (Line *line = find(block)) {
+        if (config_.policy == Policy::LRU) line->stamp = clock_;
+        if (is_write) line->dirty = true; // write-back: memory is updated later
+        used_prefetch_ = line->prefetched;
+        line->prefetched = false;
+        (is_write ? stats_.write_hits : stats_.read_hits)++;
+        return true;
+    }
 
-        if (config_.policy == Policy::LRU) line.stamp = clock_;
-        if (is_write) line.dirty = true; // write-back: memory is updated later
+    if (still_arriving(block)) {
         (is_write ? stats_.write_hits : stats_.read_hits)++;
         return true;
     }
 
     (is_write ? stats_.write_misses : stats_.read_misses)++;
+    if (config_.fetch_lookups > 0) fetched_at_[block] = stats_.lookups();
+    // Write-allocate: a missed write loads the block too, just like a read.
+    load(block, is_write, false);
+    return false;
+}
 
-    Line &victim = choose_victim(set);
+// Blocks can lose their place in a crowded set before their own fetch is over.
+bool Cache::still_arriving(uint64_t block) const {
+    auto fetch = fetched_at_.find(block);
+    return fetch != fetched_at_.end() && stats_.lookups() - fetch->second < config_.fetch_lookups;
+}
+
+bool Cache::prefetch(uint64_t block) {
+    clock_++;
+    written_back_.reset();
+    used_prefetch_ = false;
+    if (find(block)) return false;
+    load(block, false, true);
+    return true;
+}
+
+void Cache::load(uint64_t block, bool dirty, bool prefetched) {
+    Line &victim = choose_victim(find_set(block));
     if (victim.valid) {
         stats_.evictions++;
-        if (victim.dirty) stats_.writebacks++;
+        if (victim.dirty) {
+            stats_.writebacks++;
+            // Same set, so rebuild the old block number from its tag.
+            written_back_ = victim.tag * config_.sets() + block % config_.sets();
+        }
     }
-
-    // Write-allocate: a missed write loads the block too, just like a read.
     victim.valid = true;
-    victim.dirty = is_write;
-    victim.tag = tag;
+    victim.dirty = dirty;
+    victim.prefetched = prefetched;
+    victim.tag = block / config_.sets();
     victim.stamp = clock_;
-    return false;
 }
 
 Cache::Line &Cache::choose_victim(Line *set) {

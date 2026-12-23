@@ -79,13 +79,13 @@ table { border-collapse: collapse; }
 .capacity { background: var(--capacity); }
 .conflict { background: var(--conflict); }
 
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 .tile { display: grid; gap: 2px; align-content: start; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .tile.wide { grid-column: 1 / -1; }
 .tile .label { font-size: 13px; }
 .tile .value { font-size: 26px; font-weight: 600; line-height: 1.25; }
 .assumed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 6px; font-size: 13px; }
-.assumed input { width: 64px; height: 28px; padding: 0 6px; }
+.assumed input { width: 72px; height: 28px; padding: 0 6px; }
 
 .bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .bar-name { flex: 0 0 60px; font-size: 13px; }

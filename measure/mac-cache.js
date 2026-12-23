@@ -1,5 +1,9 @@
-// Reads this Mac's real cache details from sysctl.
+// This Mac's real cache details: some from sysctl, some measured by us.
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const MEASURED_FILE = fileURLToPath(new URL("./measured.json", import.meta.url));
 
 const sysctl = (key) => execFileSync("sysctl", ["-n", key], { encoding: "utf8" }).trim();
 
@@ -19,6 +23,14 @@ export function readMacCache() {
   return {
     chip: sysctl("machdep.cpu.brand_string"),
     blockBytes: Number(sysctl("hw.cachelinesize")),
+    pageBytes: Number(sysctl("hw.pagesize")),
     cores,
   };
+}
+
+/** Results saved by measure-cache.js, or null if there are none for this chip. */
+export function readMeasured() {
+  if (!existsSync(MEASURED_FILE)) return null;
+  const measured = JSON.parse(readFileSync(MEASURED_FILE, "utf8"));
+  return measured.chip === readMacCache().chip ? measured : null;
 }

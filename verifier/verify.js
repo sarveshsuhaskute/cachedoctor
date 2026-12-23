@@ -10,7 +10,7 @@ export const MIN_RUNS = 10;
 const TOO_SHORT_MS = 10;
 
 /** Same code generation as the traced build, but with no tracing. */
-function buildTimed(source, label, { defines, outRoot }) {
+export function buildTimed(source, label, { defines, outRoot }) {
   const sourcePath = findSource(source);
   const outDir = path.join(outRoot, label);
   rmSync(outDir, { recursive: true, force: true });

@@ -7,6 +7,8 @@
 
 #include "../src/cache.h"
 #include "../src/classifier.h"
+#include "../src/lower_levels.h"
+#include "../src/tlb.h"
 
 static int failures = 0;
 
@@ -214,6 +216,88 @@ static void test_miss_types() {
           labels({16, 1, 16}, blocks).find('X') == std::string::npos, true);
 }
 
+// Reads whole blocks through L1 and whatever is below it.
+static std::string reads_below(Cache &l1, LowerLevels &lower, const std::vector<uint64_t> &blocks, bool write = false) {
+    std::string result;
+    for (uint64_t block : blocks) {
+        bool hit = l1.access_block(block, write);
+        lower.after_lookup(l1, block, hit);
+        result += hit ? 'H' : 'M';
+    }
+    return result;
+}
+
+static void test_l2() {
+    // L1 holds 1 block and L2 holds 2, so 0 1 0 1 always misses in L1.
+    // L2 misses on the first 0 and 1, then has both.
+    Cache l1({16, 16, 1});
+    LowerLevels lower(CacheConfig{32, 16, 2}, false);
+    check("L1 misses every time", reads_below(l1, lower, {0, 1, 0, 1}), std::string("MMMM"));
+    check("L2 catches the repeats", lower.stats().l2_hits, uint64_t{2});
+    check("L2 misses first uses", lower.stats().l2_misses, uint64_t{2});
+    reads_below(l1, lower, {1, 1});
+    check("L2 is not asked when L1 hits", lower.stats().l2_hits + lower.stats().l2_misses, uint64_t{4});
+
+    // Writing block 0 then reading block 1 pushes modified block 0 out of L1.
+    Cache small({16, 16, 1});
+    LowerLevels below(CacheConfig{64, 16, 4}, false);
+    reads_below(small, below, {0}, true);
+    check("L2's copy is not modified yet", below.l2()->dirty_blocks(), uint64_t{0});
+    reads_below(small, below, {1});
+    check("a modified block from L1 is written to L2", below.l2()->dirty_blocks(), uint64_t{1});
+
+    // 4 sets, direct mapped. Blocks 5 and 9 both map to set 1 (5 mod 4 = 9 mod 4).
+    Cache sets({64, 16, 1});
+    sets.access_block(5, true);
+    sets.access_block(9, false);
+    check("the evicted block number is rebuilt from its tag", sets.written_back().value_or(0), uint64_t{5});
+}
+
+static void test_prefetching() {
+    // In order: only block 0 misses. Every later block was fetched early.
+    Cache in_order({128, 16, 8});
+    LowerLevels first(std::nullopt, true);
+    check("in-order reads miss once", reads_below(in_order, first, {0, 1, 2, 3, 4, 5}), std::string("MHHHHH"));
+    check("one block fetched ahead for each used", first.stats().prefetches, uint64_t{6});
+
+    // Skipping blocks: the next block is fetched each time but never used.
+    Cache skipping({128, 16, 8});
+    LowerLevels second(std::nullopt, true);
+    check("prefetching does not help when skipping", reads_below(skipping, second, {0, 2, 4, 6}), std::string("MMMM"));
+    check("wasted prefetches are still counted", second.stats().prefetches, uint64_t{4});
+}
+
+static void test_overlapping_loads() {
+    // One place in the cache, and a fetch takes 3 lookups. Blocks 0 1 0 1 ...
+    // lookup  block  result
+    //   1       0    miss (its fetch also covers lookups 2 to 4)
+    //   2       1    miss, evicts 0 (covers lookups 3 to 5)
+    //   3       0    evicted, but its fetch is still arriving: hit
+    //   4       1    hit, for the same reason
+    //   5       0    its fetch ended at lookup 4: miss
+    //   6       1    its fetch ended at lookup 5: miss
+    CacheConfig config{1, 1, 1};
+    check("one load at a time: every one misses", reads(config, {0, 1, 0, 1, 0, 1}), std::string("MMMMMM"));
+    config.fetch_lookups = 3;
+    check("overlapping: one fetch serves several loads", reads(config, {0, 1, 0, 1, 0, 1}), std::string("MMHHMM"));
+    // Repeats that come later than the fetch time are not helped.
+    check("overlapping: distant repeats still miss", reads(config, {0, 1, 2, 3, 0, 1}), std::string("MMMMMM"));
+}
+
+static void test_tlb() {
+    // Room for 2 pages of 100 bytes. Addresses 0, 50 and 99 are all on page 0.
+    Tlb tlb(2, 100);
+    std::string result;
+    for (uint64_t address : {0, 50, 99, 100, 0, 200, 0, 100})
+        result += tlb.access(address, 1) ? 'M' : 'H';
+    // Pages 0 0 0 1 0 2 0 1. Page 2 replaces 1, because 0 was used more
+    // recently. So 0 still hits, and then 1 misses.
+    check("TLB remembers the pages used most recently", result, std::string("MHHMHMHM"));
+
+    // 8 bytes at 396 cover 396..403, on pages 3 and 4.
+    check("an access can cross into another page", tlb.access(396, 8), 2u);
+}
+
 static bool rejected(const CacheConfig &config) {
     try {
         Cache cache(config);
@@ -241,6 +325,10 @@ int main() {
     test_splits();
     test_array_traversal();
     test_miss_types();
+    test_l2();
+    test_prefetching();
+    test_overlapping_loads();
+    test_tlb();
     test_bad_settings();
     std::printf("\n%s\n", failures ? "SOME CHECKS FAILED" : "All hand-worked checks passed");
     return failures ? 1 : 0;

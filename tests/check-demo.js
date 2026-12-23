@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEMOS } from "../programs/demos/demos.js";
-import { buildSimulator, macL1Config } from "../simulator/simulate.js";
+import { demoConfig } from "../simulator/mac-config.js";
+import { buildSimulator } from "../simulator/simulate.js";
 import { setup } from "./helpers.js";
 
 export function checkDemo(name, expected) {
@@ -11,7 +12,7 @@ export function checkDemo(name, expected) {
   buildSimulator();
 
   test(`${name}: finds the right line and fix, and the fix removes misses`, () => {
-    const config = { ...macL1Config(), ...demo.cache };
+    const config = demoConfig(demo);
     const before = diagnose(`programs/demos/${demo.before}`, config, demo.trace);
     const after = diagnose(`programs/demos/${demo.after}`, config, demo.trace);
 

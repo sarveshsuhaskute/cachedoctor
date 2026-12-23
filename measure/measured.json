@@ -1,0 +1,33 @@
+{
+  "chip": "Apple M3 Pro",
+  "l1Ways": 8,
+  "tlbEntries": 160,
+  "cycles": {
+    "l1": 4,
+    "l2": 20.4,
+    "memory": 468,
+    "tlbMiss": 5.6
+  },
+  "spacings": [
+    {
+      "bytes": 4096,
+      "fit": 32
+    },
+    {
+      "bytes": 8192,
+      "fit": 16
+    },
+    {
+      "bytes": 16384,
+      "fit": 8
+    },
+    {
+      "bytes": 32768,
+      "fit": 8
+    },
+    {
+      "bytes": 65536,
+      "fit": 8
+    }
+  ]
+}

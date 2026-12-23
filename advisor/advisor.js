@@ -32,26 +32,34 @@ function sameLoop(site, all) {
       // Matrix rows sit back to back in memory, so walking along every row
       // looks like one long run. Use the other array to see how long a row is.
       const oneLongRun = other.runLength === other.count && site.runLength < site.count;
-      return oneLongRun ? { ...other, outer: other.inner * site.runLength } : other;
+      return oneLongRun ? { ...other, outer: [other.inner * site.runLength] } : other;
     });
 }
 
-const walksDownColumns = (site, blockBytes) =>
-  Math.abs(site.inner) >= blockBytes && site.outer !== null && site.outer !== 0 && Math.abs(site.outer) < blockBytes;
+/**
+ * If the inner loop skips over whole blocks but another loop takes small steps,
+ * returns which outer loop that is (0 = the next one out). Otherwise -1.
+ */
+function smallStepLoop(site, blockBytes) {
+  if (Math.abs(site.inner) < blockBytes) return -1;
+  return site.outer.findIndex((stride) => stride !== 0 && Math.abs(stride) < blockBytes);
+}
 
-/** Swapping two loops swaps every inner stride with its outer stride. */
+/** Swapping two loops swaps their strides, for every array in the loop. */
 function interchange(site, loop, { blockBytes }) {
-  if (!walksDownColumns(site, blockBytes)) return null;
-  if (loop.some((s) => s.outer === null)) return null;
+  const which = smallStepLoop(site, blockBytes);
+  if (which === -1) return null;
+  if (loop.some((s) => s.outer[which] === undefined)) return null;
   const now = loop.reduce((sum, s) => sum + newBlockRate(s.inner, blockBytes), 0);
-  const swapped = loop.reduce((sum, s) => sum + newBlockRate(s.outer, blockBytes), 0);
+  const swapped = loop.reduce((sum, s) => sum + newBlockRate(s.outer[which], blockBytes), 0);
   if (swapped > now / 2) return null; // it would only move the problem
 
   return {
     fix: "loop interchange",
     why:
       `The inner loop jumps ${bytes(site.inner)} each step, which skips past the rest of every ` +
-      `${blockBytes}-byte block it loads. The next loop out moves only ${bytes(site.outer)}.`,
+      `${blockBytes}-byte block it loads. ${which === 0 ? "The next loop out" : "A loop further out"} moves only ` +
+      `${bytes(site.outer[which])}.`,
     how: "Swap these two loops, so that the inner loop makes the small steps.",
   };
 }
@@ -89,12 +97,24 @@ function padding(site, loop, { blockBytes, ways }, sets) {
   };
 }
 
-function blocking(site, loop, { blockBytes }) {
+/** True if the program changes this data while the site is still reading it. */
+function changesMeanwhile(site, all) {
+  return all.some(
+    (other) =>
+      other.isWrite &&
+      other.first < site.last &&
+      site.first < other.last &&
+      other.lowest <= site.highest &&
+      site.lowest <= other.highest,
+  );
+}
+
+function blocking(site, loop, all, { blockBytes }) {
   if (site.capacity < missesOf(site) / 2) return null;
   const how = "Split the loops into small square tiles, and finish each tile before moving to the next.";
 
-  if (walksDownColumns(site, blockBytes)) {
-    const alongRows = loop.some((s) => Math.abs(s.inner) < blockBytes && Math.abs(s.outer ?? 0) >= blockBytes);
+  if (smallStepLoop(site, blockBytes) !== -1) {
+    const alongRows = loop.some((s) => Math.abs(s.inner) < blockBytes && Math.abs(s.outer[0] ?? 0) >= blockBytes);
     if (!alongRows) return null;
     return {
       fix: "blocking",
@@ -104,7 +124,9 @@ function blocking(site, loop, { blockBytes }) {
       how,
     };
   }
-  if (Math.abs(site.inner) < blockBytes && site.passes > 1) {
+  // If the data changes between passes, each pass may need the previous one to
+  // be complete. Tiling would then give wrong results, so say nothing.
+  if (Math.abs(site.inner) < blockBytes && site.passes > 1 && !changesMeanwhile(site, all)) {
     return {
       fix: "blocking",
       why: `The same data is walked ${site.passes} times, but it is too big to stay in the cache from one pass to the next.`,
@@ -123,7 +145,7 @@ function adviseSite(site, all, config, sets) {
   }
   if (cacheIsNotHelping(site, config.blockBytes)) {
     const loop = sameLoop(site, all);
-    const match = interchange(site, loop, config) ?? padding(site, loop, config, sets) ?? blocking(site, loop, config);
+    const match = interchange(site, loop, config) ?? padding(site, loop, config, sets) ?? blocking(site, loop, all, config);
     if (match) return match;
   }
   if (Math.abs(site.inner) < config.blockBytes && site.passes <= 1) {
@@ -139,7 +161,7 @@ function adviseSite(site, all, config, sets) {
 export function advise({ lines, sites, totals }, patterns, config) {
   const all = sites.map((site) => ({ ...site, ...patterns.get(site.pcOffset) }));
   return lines
-    .filter((line) => line.misses > 0 && line.misses >= MIN_SHARE * totals.misses)
+    .filter((line) => line.line > 0 && line.misses > 0 && line.misses >= MIN_SHARE * totals.misses)
     .map(({ file, line, misses }) => {
       const onLine = all.filter((site) => site.file === file && site.line === line);
       const worst = onLine.reduce((a, b) => (missesOf(b) > missesOf(a) ? b : a));

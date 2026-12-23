@@ -1,4 +1,4 @@
-# Demo script (about 6 minutes)
+# Demo script (about 7 minutes)
 
 ## Before you present
 
@@ -16,8 +16,8 @@ npm run dashboard
 
 **Show:** the first example, *Adding up a matrix: by column, then by row*.
 
-**Say:** "Both versions of this program add up the same matrix and print the same answer. One is almost four times
-slower, and nothing in the code looks wrong. CacheDoctor finds out why."
+**Say:** "Both versions of this program add up the same matrix and print the same answer. One is more than three
+times slower, and nothing in the code looks wrong. CacheDoctor finds out why."
 
 ## 2. How it works (45 seconds)
 
@@ -34,8 +34,8 @@ Mac."
 **Say:** "Line 17 causes 95% of the misses. C stores a matrix row by row, but this loop goes down the columns. Every step
 jumps 4400 bytes, so it loads a 128-byte block and uses only 4 bytes of it."
 
-**Point at:** the advice, *try loop interchange*, and the AMAT box. "These two numbers are my assumptions, and the page
-says so."
+**Point at:** the advice, *try loop interchange*, and the AMAT box. "macOS doesn't report these load times or the
+associativity, so I measured them."
 
 ## 4. Prove the fix (1 minute)
 
@@ -62,13 +62,24 @@ all of them on paper."
 **Do:** choose *Matrix multiplication: ijk, then ikj*. Press **Time both versions** at N=500, then press **Use N=512**
 and time it again.
 
-**Say:** "Same code and the same fix. At 500 there is no clear difference. At 512 it is about twice as fast. 512 is a
+**Say:** "Same code and the same fix. At 500 it doesn't help, and can even be a few percent slower. At 512 it is about twice as fast. 512 is a
 power of two, so a whole column lands in just 8 cache sets, and the blocks keep evicting each other."
 
-## 7. Limits (30 seconds)
+## 7. When the simulator was wrong (1 minute)
 
-**Say:** "This simulates one cache. The real chip also has an L2 cache and prefetching, so simulated misses won't match
-exactly. In one demo the simulator predicted fewer misses, but the program got slower. That is why I always measure."
+**Do:** choose *Matrix multiplication: ikj, then blocked*. Point at the misses, then press **Time both versions**.
+
+**Say:** "The simulator says blocking cuts misses by 60%, but the program gets slower. So was the simulator wrong?"
+
+**Do:** set **Prefetching** to *Next block*.
+
+**Say:** "I had left out prefetching. With it, blocking causes 15 times more misses, and the chip's own counters agree
+that blocking is worse. The first model was too simple, and measuring showed me."
+
+## 8. Limits (30 seconds)
+
+**Say:** "The real chip is still smarter than my model. It has a better prefetcher and isn't true LRU, so the numbers won't match
+exactly. The advisor knows three fixes, and it can't prove a fix is safe. That is why I always measure."
 
 ## If something goes wrong
 

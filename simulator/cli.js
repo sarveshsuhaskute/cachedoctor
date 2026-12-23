@@ -1,15 +1,18 @@
 // Usage: node simulator/cli.js program.c [--size 128K] [--block 128]
-//          [--assoc 8|full] [--policy lru|fifo|random] [--seed 1] [--max RECORDS] [-D N=64]
+//          [--assoc 8|full] [--policy lru|fifo|random] [--seed 1]
+//          [--l2 16M|none] [--prefetch] [--overlap] [--max RECORDS] [-D N=64]
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { advise, formatAdvice, SAFETY_NOTE } from "../advisor/advisor.js";
+import { amat } from "./amat.js";
 import { analyse, traceProgram } from "./analyse.js";
-import { buildSimulator, macL1Config } from "./simulate.js";
+import { fetchLookups, loadTimes, macConfig, matchingL2 } from "./mac-config.js";
+import { buildSimulator } from "./simulate.js";
 
 const USAGE =
   "Usage: npm run simulate -- program.c [--size 128K] [--block 128] [--assoc 8|full] " +
-  "[--policy lru|fifo|random] [--seed 1] [--max RECORDS] [-D N=64]";
+  "[--policy lru|fifo|random] [--seed 1] [--l2 16M|none] [--prefetch] [--overlap] [--max RECORDS] [-D N=64]";
 
 /** Accepts plain bytes, or K and M suffixes: "32K" is 32768. */
 function parseBytes(text, name) {
@@ -27,18 +30,30 @@ function wholeNumber(text, name) {
 
 const percent = (part, whole) => (whole === 0 ? "n/a" : `${((100 * part) / whole).toFixed(2)}%`);
 
+function printAmat(totals, { cycles, measured }) {
+  const { missRate, penalty, tlbMissRate, cycles: average } = amat(totals, cycles);
+  const tlb = `${(100 * tlbMissRate).toFixed(2)}% x ${cycles.tlbMiss}`;
+  console.log(`  AMAT = ${cycles.l1} + ${(100 * missRate).toFixed(2)}% x ${penalty.toFixed(1)} + ${tlb} (TLB) = ${average.toFixed(2)} cycles`);
+  console.log(`    (simulated miss rates, ${measured ? "load times measured on this Mac" : "ASSUMED load times"})`);
+}
+
 const MAX_LINES = 20;
 
 function printLines(lines, sourceFile, totalMisses) {
   const source = readFileSync(sourceFile, "utf8").split("\n");
   console.log("\nMisses by source line, worst first (SIMULATED)");
-  console.log("  Line   Lookups    Misses  Miss rate  Share   Compulsory  Capacity  Conflict  Source");
+  console.log("  Line   Lookups    Misses  Miss rate  Share   Compulsory  Capacity  Conflict       TLB  Source");
   for (const l of lines.slice(0, MAX_LINES)) {
-    const text = l.file === sourceFile ? source[l.line - 1].trim() : `(in ${path.basename(l.file)})`;
+    const text =
+      l.line === 0
+        ? "(no single line: the compiler merged code from several)"
+        : l.file === sourceFile
+          ? source[l.line - 1].trim()
+          : `(in ${path.basename(l.file)})`;
     console.log(
       `  ${String(l.line).padStart(4)}${String(l.lookups).padStart(10)}${String(l.misses).padStart(10)}` +
         `${percent(l.misses, l.lookups).padStart(11)}${percent(l.misses, totalMisses).padStart(8)}` +
-        `${String(l.compulsory).padStart(12)}${String(l.capacity).padStart(10)}${String(l.conflict).padStart(10)}  ${text}`,
+        `${String(l.compulsory).padStart(12)}${String(l.capacity).padStart(10)}${String(l.conflict).padStart(10)}${String(l.tlbMisses).padStart(10)}  ${text}`,
     );
   }
   if (lines.length > MAX_LINES) console.log(`  ... and ${lines.length - MAX_LINES} more lines with fewer misses`);
@@ -75,6 +90,9 @@ function main() {
       assoc: { type: "string" },
       policy: { type: "string", default: "lru" },
       seed: { type: "string", default: "1" },
+      l2: { type: "string" },
+      prefetch: { type: "boolean", default: false },
+      overlap: { type: "boolean", default: false },
       max: { type: "string" },
       define: { type: "string", short: "D", multiple: true },
     },
@@ -82,14 +100,20 @@ function main() {
   if (positionals.length !== 1) throw new Error(USAGE);
 
   // Without options, copy the L1 data cache of this Mac's fastest cores.
-  const mac = macL1Config();
+  const mac = macConfig();
   const sizeBytes = values.size ? parseBytes(values.size, "--size") : mac.sizeBytes;
   const blockBytes = values.block ? parseBytes(values.block, "--block") : mac.blockBytes;
   const ways =
     values.assoc === "full" ? sizeBytes / blockBytes : values.assoc ? wholeNumber(values.assoc, "--assoc") : mac.ways;
-  const config = { sizeBytes, blockBytes, ways, policy: values.policy, seed: wholeNumber(values.seed, "--seed") };
+  let l2 = matchingL2(sizeBytes);
+  if (values.l2 === "none") l2 = null;
+  else if (values.l2) l2.sizeBytes = parseBytes(values.l2, "--l2");
+  const seed = wholeNumber(values.seed, "--seed");
+  const config = { sizeBytes, blockBytes, ways, policy: values.policy, seed, l2, prefetch: values.prefetch, tlb: mac.tlb };
+  if (values.overlap) config.overlap = fetchLookups();
   const maxRecords = values.max === undefined ? undefined : wholeNumber(values.max, "--max");
 
+  const times = loadTimes();
   buildSimulator();
   const traced = traceProgram(positionals[0], { defines: values.define, maxRecords });
   const analysis = analyse(traced, config);
@@ -102,9 +126,14 @@ function main() {
   console.log("\nSimulated cache");
   console.log(`  Size:           ${sizeBytes} bytes (${source(values.size)})`);
   console.log(`  Block size:     ${blockBytes} bytes (${source(values.block)})`);
-  console.log(`  Associativity:  ${ways}-way, ${s.sets} sets (${values.assoc ? "chosen" : "ASSUMED, macOS does not report it"})`);
+  console.log(`  Associativity:  ${ways}-way, ${s.sets} sets (${values.assoc ? "chosen" : times.measured ? "measured on this Mac" : "ASSUMED: run npm run measure-cache"})`);
   console.log(`  Replacement:    ${values.policy.toUpperCase()} (a setting, not this Mac's real policy)`);
   console.log("  Writes:         write-back, write-allocate");
+  const l2Text = l2 ? `${l2.sizeBytes / 1024} KB, ${l2.ways}-way (associativity assumed), LRU` : "none";
+  console.log(`  L2 cache:       ${l2Text}`);
+  console.log(`  TLB:            ${config.tlb.entries} pages of ${config.tlb.pageBytes / 1024} KB, LRU`);
+  console.log(`  Prefetching:    ${values.prefetch ? "next block" : "off"}`);
+  console.log(`  Loads:          ${values.overlap ? `overlapping, a fetch lasts ${config.overlap} lookups` : "one at a time"}`);
 
   const row = (name, hits, misses) =>
     console.log(
@@ -119,6 +148,10 @@ function main() {
   console.log(`\n  Accesses crossing a block boundary: ${s.splits} (each counts as one lookup per block)`);
   console.log(`  Blocks evicted: ${s.evictions}, of which written back to memory: ${s.writebacks}`);
   console.log(`  Modified blocks still in the cache at the end: ${s.dirtyAtEnd}`);
+  if (s.l2) console.log(`  L1 misses found in L2: ${s.l2.hits}, fetched from memory: ${s.l2.misses}`);
+  if (values.prefetch) console.log(`  Blocks prefetched: ${s.prefetches}`);
+  console.log(`  TLB misses: ${s.tlbMisses} (${percent(s.tlbMisses, s.accesses)} of accesses)`);
+  printAmat(s, times);
 
   printLines(lines, traced.source, s.misses);
   printMissTypes(lines, s.misses, values.policy);

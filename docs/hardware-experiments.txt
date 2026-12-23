@@ -1,4 +1,4 @@
-Extra experiments, about 60 million loads each. See viva question 24.
+Extra experiments, about 60 million loads each.
 
 MEASURED by this Mac's hardware counters
 Each program takes about 25 seconds to record.

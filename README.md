@@ -203,7 +203,7 @@ Cachegrind handles much larger programs.
 | `measure/` | Measured cache details and hardware counters |
 | `scripts/` | Demo runner |
 | `tests/` | Automated tests |
-| `docs/` | Diagram, recorded results, and [questions and answers](docs/viva.md) about how it all works |
+| `docs/` | Diagram, screenshot and recorded results |
 
 ## Licence
 

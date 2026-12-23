@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "description": "Finds the source lines that cause cache misses in small C programs",
+  "license": "MIT",
+  "author": "Sarvesh Suhas Kute",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -1,11 +1,21 @@
 # CacheDoctor
 
-CacheDoctor finds the lines of a small C program that cause cache misses, explains why they miss, suggests a fix, and
-checks that fix by timing the program before and after.
+**Finds the lines of C code that cause cache misses, explains why, suggests a fix, and times the fix to see if it works.**
 
-A Computer Architecture and Organization (CAO) course project by Sarvesh Suhas Kute.
+![The CacheDoctor dashboard. Line 17 of a C program is highlighted as causing 95.1% of the cache misses, and the advice is to try loop interchange.](docs/dashboard.png)
 
-![Architecture diagram](docs/architecture.svg)
+Two C programs can do the same work and print the same answer, yet one runs almost four times slower, only because of the
+order it visits memory. CacheDoctor shows which line is to blame.
+
+- **Finds the line.** It records every load and store using LLVM, replays them through a simulated L1, L2 and TLB, and
+  matches each miss to its source line and cause.
+- **Tests the fix.** It checks that both versions print the same output, then times each at least 10 times. The best demo
+  ran **3.8x faster**. When a fix makes a program slower, it says so.
+- **Checked against real hardware.** Predictions were compared with an Apple M3 Pro's own miss counters. For walks down
+  matrix columns, they agree **within about 5%**.
+- **Measures what macOS doesn't report:** an 8-way L1 cache, a 160-page TLB, and the time each level takes.
+
+**Built with** C, C++17, LLVM/clang, Node.js, Express and React, by [Sarvesh Suhas Kute](https://github.com/sarveshsuhaskute).
 
 ## Quick start
 
@@ -13,6 +23,8 @@ You need an Apple Silicon Mac with Xcode's command line tools, [Homebrew](https:
 
 ```bash
 brew install llvm
+git clone https://github.com/sarveshsuhaskute/cachedoctor.git
+cd cachedoctor
 npm install
 npm run dashboard
 ```
@@ -40,12 +52,22 @@ These come from one run of `npm run stage4` on a MacBook with an M3 Pro. The ful
 | Transpose → blocked | Blocking | 979,989 → 190,816 | 78.4 → 37.4 ms | **2.10x faster** |
 | 12 arrays → padded | Array padding | 67,550 → 1,524 | 63.2 → 42.3 ms | **1.49x faster** |
 
-Fewer simulated misses did not always mean a faster program, which is why the verifier exists. The slower row has an
-explanation: with prefetching added, the simulator predicts that blocking causes 15 times *more* misses, not fewer.
-[docs/viva.md](docs/viva.md) covers this in questions 22 and 23.
-
 The matrix multiply rows were simulated with 96 × 96 matrices and an 8 KB cache, scaled down to match. The others used
 this Mac's L1 size (128 KB). Your timings will differ a little on each run.
+
+## The most interesting result
+
+Blocking is a textbook optimization, and the first simulator predicted it would cut matrix multiply's cache misses by 60%.
+The real program got **1.19x slower**. So either the measurement or the model was wrong.
+
+| L1 misses | Before | After blocking |
+|---|---|---|
+| Simulated, first model | 29,185 | 11,611 |
+| Counted by the chip (bigger input) | 1.2 million | **9.3 million** |
+| Simulated, with prefetching added | 481 | **7,292** |
+
+It was the model. The original loop walks along whole rows, which the hardware prefetcher handles almost perfectly, and
+small tiles keep interrupting it. Adding a simple prefetcher to the simulator made it predict the same thing.
 
 ## Checked against the real chip
 
@@ -63,8 +85,8 @@ and [docs/hardware-experiments.txt](docs/hardware-experiments.txt).
 | Blocked transpose, TLB misses | 0.5 million | 1.4 million |
 
 **Matrix multiply:** the simulator says every column read of `b` misses at N=512. There are 134 million of them, and the
-chip counted 137 million load misses. At N=500 it counted 7.8 million. Blocking was worse than ikj on the chip
-(9.3 against 1.2 million), as the simulator predicts once prefetching is on.
+chip counted 137 million load misses. At N=500 it counted only 7.8 million, because 512 is a power of two and makes whole
+columns compete for the same few cache sets.
 
 **Arrays competing for one set:** share of loads that miss.
 
@@ -110,6 +132,8 @@ npm run verify -- programs/demos/column_sum.c programs/demos/row_sum.c -D N=4000
 - `-D N=4000` sets a size inside the C program, for programs that allow it with `#ifndef N`.
 
 ## How it works
+
+![Architecture diagram](docs/architecture.svg)
 
 1. **Tracer.** Homebrew's clang adds a function call before every load and store. A small C runtime
    ([runtime.c](tracer/runtime/runtime.c)) saves the address, size, read or write, and the code address (PC).
@@ -179,4 +203,8 @@ Cachegrind handles much larger programs.
 | `measure/` | Measured cache details and hardware counters |
 | `scripts/` | Demo runner |
 | `tests/` | Automated tests |
-| `docs/` | Diagram, recorded results, [viva questions](docs/viva.md), [demo script](docs/demo-script.md) |
+| `docs/` | Diagram, recorded results, and [questions and answers](docs/viva.md) about how it all works |
+
+## Licence
+
+[MIT](LICENSE)
